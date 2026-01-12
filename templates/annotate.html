@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Annotate - {{ filename }}</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+        .header {
+            background: #16213e;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+        }
+        .header h1 {
+            font-size: 1.2rem;
+            font-weight: 500;
+        }
+        .header .info {
+            color: #888;
+            font-size: 0.9rem;
+        }
+        .main {
+            display: flex;
+            gap: 2rem;
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .board-section {
+            flex: 1;
+        }
+        .board-preview {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        .board-preview img {
+            width: 100%;
+            max-width: 400px;
+            border-radius: 4px;
+        }
+        .squares-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            background: #16213e;
+            padding: 1rem;
+            border-radius: 8px;
+        }
+        .square {
+            aspect-ratio: 1;
+            position: relative;
+            cursor: pointer;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 2px solid transparent;
+            transition: all 0.15s;
+        }
+        .square:hover {
+            border-color: #4a90d9;
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        .square.selected {
+            border-color: #ffd700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+        .square.labeled {
+            border-color: #4caf50;
+        }
+        .square img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .square .label-badge {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .square .square-name {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #aaa;
+            font-size: 0.6rem;
+            padding: 1px 3px;
+            border-radius: 2px;
+        }
+        .panel {
+            width: 300px;
+            background: #16213e;
+            border-radius: 8px;
+            padding: 1.5rem;
+            position: sticky;
+            top: 2rem;
+            max-height: calc(100vh - 4rem);
+            overflow-y: auto;
+        }
+        .panel h2 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            color: #aaa;
+        }
+        .piece-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+        .piece-btn {
+            padding: 0.75rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .piece-btn.white {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .piece-btn.black {
+            background: #333;
+            color: #f0f0f0;
+        }
+        .piece-btn.empty {
+            background: #666;
+            color: white;
+            grid-column: span 2;
+        }
+        .piece-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        .piece-btn .symbol {
+            font-size: 1.3rem;
+        }
+        .actions {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .btn {
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.15s;
+        }
+        .btn-primary {
+            background: #4a90d9;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #3a7bc8;
+        }
+        .btn-secondary {
+            background: #444;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: #555;
+        }
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #43a047;
+        }
+        .nav-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        .nav-buttons form {
+            flex: 1;
+        }
+        .nav-buttons .btn {
+            width: 100%;
+        }
+        .keyboard-hint {
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid #333;
+            font-size: 0.8rem;
+            color: #666;
+        }
+        .keyboard-hint kbd {
+            background: #333;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        .status {
+            margin-top: 1rem;
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+        .status.success {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+        .status.info {
+            background: rgba(74, 144, 217, 0.2);
+            color: #4a90d9;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>{{ filename }} - Board {{ current_board + 1 }} of {{ total_boards }}</h1>
+        <div class="info">Page {{ board.page }}</div>
+    </div>
+
+    <div class="main">
+        <div class="board-section">
+            <div class="board-preview">
+                <img src="data:image/png;base64,{{ board.board_image }}" alt="Detected board">
+            </div>
+
+            <div class="squares-grid" id="squares-grid">
+                {% for i in range(64) %}
+                <div class="square {% if board.labels[i] != '.' %}labeled{% endif %}"
+                     data-index="{{ i }}"
+                     data-label="{{ board.labels[i] }}">
+                    <span class="square-name">{{ square_names[i] }}</span>
+                    <img src="data:image/png;base64,{{ board.squares[i] }}" alt="Square {{ square_names[i] }}">
+                    {% if board.labels[i] != '.' %}
+                    <span class="label-badge">{{ board.labels[i] }}</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Select piece type</h2>
+            <p style="color: #666; font-size: 0.85rem; margin-bottom: 1rem;">
+                Click a square, then click a piece button (or press its key)
+            </p>
+
+            <div class="piece-buttons">
+                {% for code, name in piece_labels %}
+                {% if code == '.' %}
+                <button class="piece-btn empty" data-piece="{{ code }}">
+                    <span>Empty Square</span>
+                </button>
+                {% elif code.isupper() %}
+                <button class="piece-btn white" data-piece="{{ code }}">
+                    <span class="symbol">{% if code == 'K' %}&#9812;{% elif code == 'Q' %}&#9813;{% elif code == 'R' %}&#9814;{% elif code == 'B' %}&#9815;{% elif code == 'N' %}&#9816;{% elif code == 'P' %}&#9817;{% endif %}</span>
+                    <span>{{ name.split()[1] }}</span>
+                </button>
+                {% else %}
+                <button class="piece-btn black" data-piece="{{ code }}">
+                    <span class="symbol">{% if code == 'k' %}&#9818;{% elif code == 'q' %}&#9819;{% elif code == 'r' %}&#9820;{% elif code == 'b' %}&#9821;{% elif code == 'n' %}&#9822;{% elif code == 'p' %}&#9823;{% endif %}</span>
+                    <span>{{ name.split()[1] }}</span>
+                </button>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <div class="actions">
+                <button class="btn btn-success" id="save-btn">Save Annotations</button>
+                <button class="btn btn-primary" id="export-btn">Export All</button>
+            </div>
+
+            <div class="nav-buttons">
+                <form action="/annotate/{{ session_id }}/prev" method="post">
+                    <button class="btn btn-secondary" {% if current_board == 0 %}disabled{% endif %}>Previous</button>
+                </form>
+                <form action="/annotate/{{ session_id }}/next" method="post">
+                    <button class="btn btn-secondary" {% if current_board >= total_boards - 1 %}disabled{% endif %}>Next</button>
+                </form>
+            </div>
+
+            <div id="status" class="status" style="display: none;"></div>
+
+            <div class="keyboard-hint">
+                <p><kbd>K</kbd><kbd>Q</kbd><kbd>R</kbd><kbd>B</kbd><kbd>N</kbd><kbd>P</kbd> - White pieces</p>
+                <p><kbd>Shift</kbd>+key - Black pieces</p>
+                <p><kbd>.</kbd> or <kbd>Space</kbd> - Empty</p>
+                <p><kbd>Tab</kbd> - Next square</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const squares = document.querySelectorAll('.square');
+        const pieceButtons = document.querySelectorAll('.piece-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const statusEl = document.getElementById('status');
+
+        let selectedSquare = null;
+        let labels = {{ board.labels | tojson }};
+
+        // Square selection
+        squares.forEach(square => {
+            square.addEventListener('click', () => {
+                if (selectedSquare) {
+                    selectedSquare.classList.remove('selected');
+                }
+                selectedSquare = square;
+                square.classList.add('selected');
+            });
+        });
+
+        // Piece button click
+        pieceButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (selectedSquare) {
+                    const piece = btn.dataset.piece;
+                    setLabel(selectedSquare, piece);
+                    // Move to next square
+                    moveToNextSquare();
+                }
+            });
+        });
+
+        function setLabel(square, piece) {
+            const index = parseInt(square.dataset.index);
+            labels[index] = piece;
+            square.dataset.label = piece;
+
+            // Update UI
+            let badge = square.querySelector('.label-badge');
+            if (piece === '.') {
+                if (badge) badge.remove();
+                square.classList.remove('labeled');
+            } else {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'label-badge';
+                    square.appendChild(badge);
+                }
+                badge.textContent = piece;
+                square.classList.add('labeled');
+            }
+        }
+
+        function moveToNextSquare() {
+            if (!selectedSquare) return;
+            const currentIndex = parseInt(selectedSquare.dataset.index);
+            const nextIndex = currentIndex + 1;
+            if (nextIndex < 64) {
+                selectedSquare.classList.remove('selected');
+                selectedSquare = squares[nextIndex];
+                selectedSquare.classList.add('selected');
+                selectedSquare.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (!selectedSquare) return;
+
+            const key = e.key.toLowerCase();
+            const pieceKeys = ['k', 'q', 'r', 'b', 'n', 'p'];
+
+            if (pieceKeys.includes(key)) {
+                const piece = e.shiftKey ? key : key.toUpperCase();
+                setLabel(selectedSquare, piece);
+                moveToNextSquare();
+                e.preventDefault();
+            } else if (key === '.' || key === ' ') {
+                setLabel(selectedSquare, '.');
+                moveToNextSquare();
+                e.preventDefault();
+            } else if (key === 'tab') {
+                moveToNextSquare();
+                e.preventDefault();
+            }
+        });
+
+        // Save
+        saveBtn.addEventListener('click', async () => {
+            const formData = new FormData();
+            formData.append('labels', JSON.stringify(labels));
+
+            const response = await fetch('/annotate/{{ session_id }}/save', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                showStatus('Annotations saved!', 'success');
+            } else {
+                showStatus('Error saving annotations', 'error');
+            }
+        });
+
+        // Export
+        exportBtn.addEventListener('click', async () => {
+            // Save first
+            const formData = new FormData();
+            formData.append('labels', JSON.stringify(labels));
+            await fetch('/annotate/{{ session_id }}/save', {
+                method: 'POST',
+                body: formData
+            });
+
+            // Then export
+            const response = await fetch('/annotate/{{ session_id }}/export', {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                showStatus(`Exported ${data.count} squares to ${data.path}`, 'success');
+            } else {
+                showStatus('Error exporting', 'error');
+            }
+        });
+
+        function showStatus(message, type) {
+            statusEl.textContent = message;
+            statusEl.className = 'status ' + type;
+            statusEl.style.display = 'block';
+            setTimeout(() => {
+                statusEl.style.display = 'none';
+            }, 3000);
+        }
+
+        // Select first square by default
+        if (squares.length > 0) {
+            squares[0].click();
+        }
+    </script>
+</body>
+</html>
