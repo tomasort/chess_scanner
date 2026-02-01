@@ -70,17 +70,26 @@
             border: 2px solid transparent;
             transition: all 0.15s;
         }
-        .square:hover {
+        .square.empty-square {
+            opacity: 0.3;
+            cursor: default;
+        }
+        .square:not(.empty-square):hover {
             border-color: #4a90d9;
             transform: scale(1.05);
             z-index: 10;
         }
         .square.selected {
             border-color: #ffd700;
-            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.7);
+            transform: scale(1.08);
+            z-index: 20;
         }
         .square.labeled {
             border-color: #4caf50;
+        }
+        .square.labeled.selected {
+            border-color: #ffd700;
         }
         .square img {
             width: 100%;
@@ -109,7 +118,7 @@
             border-radius: 2px;
         }
         .panel {
-            width: 300px;
+            width: 320px;
             background: #16213e;
             border-radius: 8px;
             padding: 1.5rem;
@@ -123,6 +132,58 @@
             margin-bottom: 1rem;
             color: #aaa;
         }
+        
+        /* Current square preview */
+        .current-square-preview {
+            background: #0f0f23;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+        .current-square-preview img {
+            width: 120px;
+            height: 120px;
+            border-radius: 6px;
+            border: 3px solid #ffd700;
+            object-fit: cover;
+        }
+        .current-square-info {
+            margin-top: 0.5rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #ffd700;
+        }
+        .square-nav {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+            justify-content: center;
+        }
+        .square-nav-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            background: #333;
+            color: white;
+            transition: all 0.15s;
+        }
+        .square-nav-btn:hover:not(:disabled) {
+            background: #444;
+        }
+        .square-nav-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .square-counter {
+            color: #888;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+        }
+        
         .piece-buttons {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -148,11 +209,6 @@
         .piece-btn.black {
             background: #333;
             color: #f0f0f0;
-        }
-        .piece-btn.empty {
-            background: #666;
-            color: white;
-            grid-column: span 2;
         }
         .piece-btn:hover {
             transform: scale(1.02);
@@ -202,11 +258,8 @@
             gap: 0.5rem;
             margin-top: 1rem;
         }
-        .nav-buttons form {
-            flex: 1;
-        }
         .nav-buttons .btn {
-            width: 100%;
+            flex: 1;
         }
         .keyboard-hint {
             margin-top: 1.5rem;
@@ -236,6 +289,24 @@
             background: rgba(74, 144, 217, 0.2);
             color: #4a90d9;
         }
+        .progress-bar {
+            background: #333;
+            border-radius: 4px;
+            height: 8px;
+            margin-top: 1rem;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            background: #4caf50;
+            height: 100%;
+            transition: width 0.3s;
+        }
+        .progress-text {
+            text-align: center;
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 0.5rem;
+        }
     </style>
 </head>
 <body>
@@ -252,8 +323,9 @@
 
             <div class="squares-grid" id="squares-grid">
                 {% for i in range(64) %}
-                <div class="square {% if board.labels[i] != '.' %}labeled{% endif %}"
+                <div class="square {% if not board.occupied[i] %}empty-square{% endif %} {% if board.labels[i] != '.' %}labeled{% endif %}"
                      data-index="{{ i }}"
+                     data-occupied="{{ board.occupied[i] | lower }}"
                      data-label="{{ board.labels[i] }}">
                     <span class="square-name">{{ square_names[i] }}</span>
                     <img src="data:image/png;base64,{{ board.squares[i] }}" alt="Square {{ square_names[i] }}">
@@ -266,18 +338,24 @@
         </div>
 
         <div class="panel">
+            <h2>Current Square</h2>
+            
+            <div class="current-square-preview">
+                <img id="current-square-img" src="" alt="Current square">
+                <div class="current-square-info" id="current-square-name">--</div>
+                <div class="square-nav">
+                    <button class="square-nav-btn" id="prev-square-btn">← Prev</button>
+                    <button class="square-nav-btn" id="next-square-btn">Next →</button>
+                </div>
+                <div class="square-counter" id="square-counter">0 / 0 occupied</div>
+            </div>
+
             <h2>Select piece type</h2>
-            <p style="color: #666; font-size: 0.85rem; margin-bottom: 1rem;">
-                Click a square, then click a piece button (or press its key)
-            </p>
 
             <div class="piece-buttons">
                 {% for code, name in piece_labels %}
-                {% if code == '.' %}
-                <button class="piece-btn empty" data-piece="{{ code }}">
-                    <span>Empty Square</span>
-                </button>
-                {% elif code.isupper() %}
+                {% if code != '.' %}
+                {% if code.isupper() %}
                 <button class="piece-btn white" data-piece="{{ code }}">
                     <span class="symbol">{% if code == 'K' %}&#9812;{% elif code == 'Q' %}&#9813;{% elif code == 'R' %}&#9814;{% elif code == 'B' %}&#9815;{% elif code == 'N' %}&#9816;{% elif code == 'P' %}&#9817;{% endif %}</span>
                     <span>{{ name.split()[1] }}</span>
@@ -288,21 +366,22 @@
                     <span>{{ name.split()[1] }}</span>
                 </button>
                 {% endif %}
+                {% endif %}
                 {% endfor %}
             </div>
+            
+            <div class="progress-bar">
+                <div class="progress-bar-fill" id="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-text" id="progress-text">0 / 0 labeled</div>
 
             <div class="actions">
-                <button class="btn btn-success" id="save-btn">Save Annotations</button>
                 <button class="btn btn-primary" id="export-btn">Export All</button>
             </div>
 
             <div class="nav-buttons">
-                <form action="/annotate/{{ session_id }}/prev" method="post">
-                    <button class="btn btn-secondary" {% if current_board == 0 %}disabled{% endif %}>Previous</button>
-                </form>
-                <form action="/annotate/{{ session_id }}/next" method="post">
-                    <button class="btn btn-secondary" {% if current_board >= total_boards - 1 %}disabled{% endif %}>Next</button>
-                </form>
+                <button class="btn btn-secondary" id="prev-btn" {% if current_board == 0 %}disabled{% endif %}>← Prev Board</button>
+                <button class="btn btn-secondary" id="next-btn" {% if current_board >= total_boards - 1 %}disabled{% endif %}>Next Board →</button>
             </div>
 
             <div id="status" class="status" style="display: none;"></div>
@@ -310,41 +389,135 @@
             <div class="keyboard-hint">
                 <p><kbd>K</kbd><kbd>Q</kbd><kbd>R</kbd><kbd>B</kbd><kbd>N</kbd><kbd>P</kbd> - White pieces</p>
                 <p><kbd>Shift</kbd>+key - Black pieces</p>
-                <p><kbd>.</kbd> or <kbd>Space</kbd> - Empty</p>
-                <p><kbd>Tab</kbd> - Next square</p>
+                <p><kbd>←</kbd><kbd>→</kbd> - Navigate squares</p>
             </div>
         </div>
     </div>
 
     <script>
-        const squares = document.querySelectorAll('.square');
+        const allSquares = document.querySelectorAll('.square');
         const pieceButtons = document.querySelectorAll('.piece-btn');
-        const saveBtn = document.getElementById('save-btn');
         const exportBtn = document.getElementById('export-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const prevSquareBtn = document.getElementById('prev-square-btn');
+        const nextSquareBtn = document.getElementById('next-square-btn');
         const statusEl = document.getElementById('status');
+        const currentSquareImg = document.getElementById('current-square-img');
+        const currentSquareName = document.getElementById('current-square-name');
+        const squareCounter = document.getElementById('square-counter');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
 
-        let selectedSquare = null;
         let labels = {{ board.labels | tojson }};
+        let occupied = {{ board.occupied | tojson }};
+        const squareNames = {{ square_names | tojson }};
+        
+        // Get list of occupied square indices
+        let occupiedIndices = [];
+        occupied.forEach((isOccupied, idx) => {
+            if (isOccupied) occupiedIndices.push(idx);
+        });
+        
+        let currentOccupiedIdx = 0; // Index into occupiedIndices array
+        let selectedSquareEl = null;
 
-        // Square selection
-        squares.forEach(square => {
+        // Initialize
+        function init() {
+            updateProgress();
+            if (occupiedIndices.length > 0) {
+                selectOccupiedSquare(0);
+            } else {
+                currentSquareName.textContent = 'No pieces detected';
+                prevSquareBtn.disabled = true;
+                nextSquareBtn.disabled = true;
+            }
+        }
+
+        function selectOccupiedSquare(occupiedIdx) {
+            if (occupiedIdx < 0 || occupiedIdx >= occupiedIndices.length) return;
+            
+            currentOccupiedIdx = occupiedIdx;
+            const squareIdx = occupiedIndices[occupiedIdx];
+            
+            // Update selected state in grid
+            if (selectedSquareEl) {
+                selectedSquareEl.classList.remove('selected');
+            }
+            selectedSquareEl = allSquares[squareIdx];
+            selectedSquareEl.classList.add('selected');
+            selectedSquareEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            
+            // Update preview
+            const img = selectedSquareEl.querySelector('img');
+            currentSquareImg.src = img.src;
+            currentSquareName.textContent = squareNames[squareIdx];
+            
+            // Update counter
+            squareCounter.textContent = `${occupiedIdx + 1} / ${occupiedIndices.length} occupied`;
+            
+            // Update nav buttons
+            prevSquareBtn.disabled = occupiedIdx === 0;
+            nextSquareBtn.disabled = occupiedIdx === occupiedIndices.length - 1;
+        }
+
+        function moveToNextOccupied() {
+            if (currentOccupiedIdx < occupiedIndices.length - 1) {
+                selectOccupiedSquare(currentOccupiedIdx + 1);
+            }
+        }
+
+        function moveToPrevOccupied() {
+            if (currentOccupiedIdx > 0) {
+                selectOccupiedSquare(currentOccupiedIdx - 1);
+            }
+        }
+
+        function updateProgress() {
+            const labeledCount = occupiedIndices.filter(idx => labels[idx] !== '.').length;
+            const total = occupiedIndices.length;
+            const percent = total > 0 ? (labeledCount / total) * 100 : 0;
+            
+            progressFill.style.width = `${percent}%`;
+            progressText.textContent = `${labeledCount} / ${total} labeled`;
+        }
+
+        // Auto-save current board annotations
+        async function saveCurrentBoard() {
+            const formData = new FormData();
+            formData.append('labels', JSON.stringify(labels));
+
+            const response = await fetch('/annotate/{{ session_id }}/save', {
+                method: 'POST',
+                body: formData
+            });
+
+            return response.ok;
+        }
+
+        // Square selection (clicking on grid)
+        allSquares.forEach((square, idx) => {
             square.addEventListener('click', () => {
-                if (selectedSquare) {
-                    selectedSquare.classList.remove('selected');
+                // Only allow selecting occupied squares
+                if (!occupied[idx]) return;
+                
+                // Find this square's position in occupiedIndices
+                const occupiedIdx = occupiedIndices.indexOf(idx);
+                if (occupiedIdx !== -1) {
+                    selectOccupiedSquare(occupiedIdx);
                 }
-                selectedSquare = square;
-                square.classList.add('selected');
             });
         });
 
         // Piece button click
         pieceButtons.forEach(btn => {
             btn.addEventListener('click', () => {
-                if (selectedSquare) {
+                if (selectedSquareEl) {
                     const piece = btn.dataset.piece;
-                    setLabel(selectedSquare, piece);
-                    // Move to next square
-                    moveToNextSquare();
+                    setLabel(selectedSquareEl, piece);
+                    updateProgress();
+                    // Auto-advance to next occupied square
+                    moveToNextOccupied();
                 }
             });
         });
@@ -370,66 +543,54 @@
             }
         }
 
-        function moveToNextSquare() {
-            if (!selectedSquare) return;
-            const currentIndex = parseInt(selectedSquare.dataset.index);
-            const nextIndex = currentIndex + 1;
-            if (nextIndex < 64) {
-                selectedSquare.classList.remove('selected');
-                selectedSquare = squares[nextIndex];
-                selectedSquare.classList.add('selected');
-                selectedSquare.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        }
+        // Square navigation buttons
+        prevSquareBtn.addEventListener('click', moveToPrevOccupied);
+        nextSquareBtn.addEventListener('click', moveToNextOccupied);
 
         // Keyboard shortcuts
         document.addEventListener('keydown', (e) => {
-            if (!selectedSquare) return;
+            if (!selectedSquareEl) return;
 
             const key = e.key.toLowerCase();
             const pieceKeys = ['k', 'q', 'r', 'b', 'n', 'p'];
 
             if (pieceKeys.includes(key)) {
                 const piece = e.shiftKey ? key : key.toUpperCase();
-                setLabel(selectedSquare, piece);
-                moveToNextSquare();
+                setLabel(selectedSquareEl, piece);
+                updateProgress();
+                moveToNextOccupied();
                 e.preventDefault();
-            } else if (key === '.' || key === ' ') {
-                setLabel(selectedSquare, '.');
-                moveToNextSquare();
+            } else if (e.key === 'ArrowRight') {
+                moveToNextOccupied();
                 e.preventDefault();
-            } else if (key === 'tab') {
-                moveToNextSquare();
+            } else if (e.key === 'ArrowLeft') {
+                moveToPrevOccupied();
                 e.preventDefault();
             }
         });
 
-        // Save
-        saveBtn.addEventListener('click', async () => {
-            const formData = new FormData();
-            formData.append('labels', JSON.stringify(labels));
-
-            const response = await fetch('/annotate/{{ session_id }}/save', {
-                method: 'POST',
-                body: formData
-            });
-
-            if (response.ok) {
-                showStatus('Annotations saved!', 'success');
-            } else {
-                showStatus('Error saving annotations', 'error');
-            }
+        // Board navigation with auto-save
+        prevBtn.addEventListener('click', async () => {
+            if (prevBtn.disabled) return;
+            await saveCurrentBoard();
+            window.location.href = '/annotate/{{ session_id }}/prev';
         });
 
-        // Export
+        nextBtn.addEventListener('click', async () => {
+            if (nextBtn.disabled) return;
+            await saveCurrentBoard();
+            window.location.href = '/annotate/{{ session_id }}/next';
+        });
+
+        // Export with auto-save
         exportBtn.addEventListener('click', async () => {
-            // Save first
-            const formData = new FormData();
-            formData.append('labels', JSON.stringify(labels));
-            await fetch('/annotate/{{ session_id }}/save', {
-                method: 'POST',
-                body: formData
-            });
+            // Save current board first
+            const saved = await saveCurrentBoard();
+            
+            if (!saved) {
+                showStatus('Error saving annotations', 'error');
+                return;
+            }
 
             // Then export
             const response = await fetch('/annotate/{{ session_id }}/export', {
@@ -453,10 +614,8 @@
             }, 3000);
         }
 
-        // Select first square by default
-        if (squares.length > 0) {
-            squares[0].click();
-        }
+        // Initialize on load
+        init();
     </script>
 </body>
 </html>

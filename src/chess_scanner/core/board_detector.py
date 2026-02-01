@@ -6,11 +6,10 @@ contour detection and geometric filtering. No deep learning required.
 """
 
 from dataclasses import dataclass
-
 import cv2
 import numpy as np
 from PIL import Image
-
+from scipy.signal import find_peaks
 from chess_scanner.utils.image_utils import pil_to_cv2, to_grayscale
 
 

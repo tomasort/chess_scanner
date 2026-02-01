@@ -1,0 +1,72 @@
+[
+  {
+    "filename": "page1_board0_c8_B.png",
+    "label": "B",
+    "page": 1,
+    "board": 0,
+    "square": "c8"
+  },
+  {
+    "filename": "page1_board0_h8_r.png",
+    "label": "r",
+    "page": 1,
+    "board": 0,
+    "square": "h8"
+  },
+  {
+    "filename": "page1_board0_c7_K.png",
+    "label": "K",
+    "page": 1,
+    "board": 0,
+    "square": "c7"
+  },
+  {
+    "filename": "page1_board0_c5_p.png",
+    "label": "p",
+    "page": 1,
+    "board": 0,
+    "square": "c5"
+  },
+  {
+    "filename": "page1_board0_d5_k.png",
+    "label": "k",
+    "page": 1,
+    "board": 0,
+    "square": "d5"
+  },
+  {
+    "filename": "page1_board0_e5_p.png",
+    "label": "p",
+    "page": 1,
+    "board": 0,
+    "square": "e5"
+  },
+  {
+    "filename": "page1_board0_b4_p.png",
+    "label": "p",
+    "page": 1,
+    "board": 0,
+    "square": "b4"
+  },
+  {
+    "filename": "page1_board0_d4_b.png",
+    "label": "b",
+    "page": 1,
+    "board": 0,
+    "square": "d4"
+  },
+  {
+    "filename": "page1_board0_f3_R.png",
+    "label": "R",
+    "page": 1,
+    "board": 0,
+    "square": "f3"
+  },
+  {
+    "filename": "page1_board0_e2_P.png",
+    "label": "P",
+    "page": 1,
+    "board": 0,
+    "square": "e2"
+  }
+]

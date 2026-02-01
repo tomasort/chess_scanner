@@ -1,5 +1,6 @@
 """FastAPI application for chess diagram annotation."""
 
+import json
 import base64
 import json
 import uuid
@@ -15,10 +16,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image
+import sys
 
 from chess_scanner.core.board_detector import (
     DetectedBoard,
     detect_boards,
+    detect_occupied_squares,
     extract_board_image,
     get_square_name,
     segment_into_squares,
@@ -108,7 +111,6 @@ async def upload_file(file: UploadFile = File(...)):
     """Upload a PDF or image file for processing."""
     session_id = str(uuid.uuid4())
 
-    # Read file content
     content = await file.read()
 
     # Determine file type and process
@@ -145,6 +147,9 @@ async def upload_file(file: UploadFile = File(...)):
         for board_idx, board in enumerate(boards):
             board_img = extract_board_image(page_img, board, target_size=512)
             squares = segment_into_squares(board_img, square_size=64)
+            
+            # Detect which squares are occupied
+            occupied = detect_occupied_squares(board_img, square_size=64)
 
             all_boards.append({
                 "page": page_num,
@@ -152,6 +157,7 @@ async def upload_file(file: UploadFile = File(...)):
                 "board_image": image_to_base64(board_img),
                 "squares": [image_to_base64(sq) for sq in squares],
                 "labels": ["." for _ in range(64)],  # Initialize as empty
+                "occupied": occupied,  # Track which squares have pieces
                 "bbox": board.bbox,
             })
 
@@ -161,6 +167,13 @@ async def upload_file(file: UploadFile = File(...)):
         "boards": all_boards,
         "current_board": 0,
     }
+
+    # Calculate size of session data
+    session_size_bytes = len(json.dumps(session_data[session_id], default=str).encode('utf-8'))
+    
+    print(f"Session {session_id} created with {len(all_boards)} boards")
+    print(f"  Memory usage: {session_size_bytes / (1024*1024):.2f} MB")
+    print(f"  Boards: {len(all_boards)}")
 
     return RedirectResponse(
         url=f"/annotate/{session_id}",
@@ -214,17 +227,18 @@ async def save_annotation(
     current = data["current_board"]
     board = data["boards"][current]
 
-    # Parse labels
-    board["labels"] = json.loads(labels)
+    # Parse and save labels for current board
+    parsed_labels = json.loads(labels)
+    board["labels"] = parsed_labels
 
     return JSONResponse({"status": "saved"})
 
 
-@app.post("/annotate/{session_id}/next")
+@app.get("/annotate/{session_id}/next")
 async def next_board(session_id: str):
     """Move to next board."""
     if session_id not in session_data:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
+        return RedirectResponse(url="/")
 
     data = session_data[session_id]
     if data["current_board"] < len(data["boards"]) - 1:
@@ -236,11 +250,11 @@ async def next_board(session_id: str):
     )
 
 
-@app.post("/annotate/{session_id}/prev")
+@app.get("/annotate/{session_id}/prev")
 async def prev_board(session_id: str):
     """Move to previous board."""
     if session_id not in session_data:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
+        return RedirectResponse(url="/")
 
     data = session_data[session_id]
     if data["current_board"] > 0:
@@ -266,9 +280,15 @@ async def export_annotations(session_id: str):
     manifest = []
 
     for board in data["boards"]:
+        # Check if this board has been annotated (has at least one non-empty label)
+        has_annotations = any(label != "." for label in board["labels"])
+        if not has_annotations:
+            # Skip boards that haven't been annotated
+            continue
+
         for i, (square_b64, label) in enumerate(zip(board["squares"], board["labels"])):
+            # Skip empty squares
             if label == ".":
-                # Skip empty squares (or include them if you want empty square examples)
                 continue
 
             # Decode and save square image
