@@ -2,7 +2,7 @@
 
 A computer vision application that extracts chess positions from PDF documents containing chess diagrams and converts them to standard chess notation formats (FEN/PGN).
 
-## Overview
+### Overview
 
 This tool processes PDF files containing chess diagrams (commonly found in chess books, puzzles, and educational materials), detects the chessboards within each page, identifies the pieces on each board, and outputs the position in machine-readable formats.
 
